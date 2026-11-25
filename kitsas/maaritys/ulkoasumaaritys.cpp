@@ -160,6 +160,80 @@ QPalette fusionLightPalette()
 }
 
 int valittuTeema = JarjestelmanTeema;
+
+bool korkeaKontrasti()
+{
+    return QGuiApplication::styleHints()->accessibility()->contrastPreference()
+            == Qt::ContrastPreference::HighContrast;
+}
+
+void asetaVarimaailma(int teema)
+{
+    QStyleHints *hints = QGuiApplication::styleHints();
+    switch (teema) {
+    case VaaleaTeema:
+        hints->setColorScheme(Qt::ColorScheme::Light);
+        break;
+    case TummaTeema:
+        hints->setColorScheme(Qt::ColorScheme::Dark);
+        break;
+    default:
+        hints->unsetColorScheme();
+        break;
+    }
+}
+
+#ifdef Q_OS_MACOS
+// Macilla käytetään aina omia paletteja. Korkean kontrastin tilassa
+// käytetään järjestelmän värejä, jotta kontrastimuutokset näkyvät.
+bool kiinteaPalettiKaytossa = false;
+bool palettiaAsetetaan = false;
+
+QPalette kiinteaPaletti()
+{
+    const bool tumma = valittuTeema == TummaTeema
+            || (valittuTeema == JarjestelmanTeema
+                && QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+    return tumma ? fusionDarkPalette() : fusionLightPalette();
+}
+
+void asetaPaletti(const QPalette &paletti)
+{
+    palettiaAsetetaan = true;
+    QApplication::setPalette(paletti);
+    palettiaAsetetaan = false;
+}
+
+void paivitaMacPaletti()
+{
+    if (korkeaKontrasti()) {
+        if (kiinteaPalettiKaytossa) {
+            kiinteaPalettiKaytossa = false;
+            asetaPaletti(QPalette());
+        }
+        return;
+    }
+    kiinteaPalettiKaytossa = true;
+    asetaPaletti(kiinteaPaletti());
+}
+
+// Alusta voi korvata kiinteän paletin omallaan.
+void palautaKiinteaPaletti()
+{
+    if (palettiaAsetetaan || !kiinteaPalettiKaytossa || korkeaKontrasti())
+        return;
+
+    const QPalette haluttu = kiinteaPaletti();
+    const QPalette nykyinen = QApplication::palette();
+    for (QPalette::ColorRole rooli : {QPalette::Window, QPalette::Base,
+                                      QPalette::Text, QPalette::Highlight}) {
+        if (nykyinen.color(QPalette::Active, rooli) != haluttu.color(QPalette::Active, rooli)) {
+            asetaPaletti(haluttu);
+            return;
+        }
+    }
+}
+#else
 bool varapalettiKaytossa = false;
 
 // Kiinteä paletti otetaan käyttöön vain, jos alusta ei pystynyt
@@ -169,8 +243,7 @@ void tarkistaVarapaletti()
 {
     if (valittuTeema == JarjestelmanTeema || varapalettiKaytossa)
         return;
-    if (QGuiApplication::styleHints()->accessibility()->contrastPreference()
-            == Qt::ContrastPreference::HighContrast)
+    if (korkeaKontrasti())
         return;
 
     const bool tumma = QGuiApplication::palette().window().color().lightness() < 128;
@@ -181,6 +254,7 @@ void tarkistaVarapaletti()
     QApplication::setPalette(valittuTeema == TummaTeema ? fusionDarkPalette()
                                                         : fusionLightPalette());
 }
+#endif
 #endif
 
 bool tyylipaivitysOdottaa = false;
@@ -216,7 +290,11 @@ protected:
     {
         if (event->type() == QEvent::ApplicationPaletteChange && watched == qApp) {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#ifdef Q_OS_MACOS
+            palautaKiinteaPaletti();
+#else
             tarkistaVarapaletti();
+#endif
 #endif
             ajastaTyylipaivitys();
         }
@@ -384,28 +462,26 @@ int UlkoasuMaaritys::teemaAsetus()
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
 void UlkoasuMaaritys::asetaTeema(QApplication &app, int teemaAsetus)
 {
+#ifdef Q_OS_MACOS
+    Q_UNUSED(app)
+    valittuTeema = teemaAsetus;
+    asetaVarimaailma(teemaAsetus);
+    paivitaMacPaletti();
+#else
     valittuTeema = JarjestelmanTeema;
     if (varapalettiKaytossa) {
         varapalettiKaytossa = false;
         app.setPalette(QPalette());
     }
 
-    QStyleHints *hints = QGuiApplication::styleHints();
-    switch (teemaAsetus) {
-    case VaaleaTeema:
-        hints->setColorScheme(Qt::ColorScheme::Light);
-        break;
-    case TummaTeema:
-        hints->setColorScheme(Qt::ColorScheme::Dark);
-        break;
-    default:
-        hints->unsetColorScheme();
+    asetaVarimaailma(teemaAsetus);
+    if (teemaAsetus != VaaleaTeema && teemaAsetus != TummaTeema)
         return;
-    }
 
     valittuTeema = teemaAsetus;
     // Osa alustoista (esim. GNOME) vaihtaa teeman vasta tapahtumasilmukassa.
     QTimer::singleShot(0, &app, tarkistaVarapaletti);
+#endif
 }
 #endif
 
@@ -413,6 +489,13 @@ void UlkoasuMaaritys::alustaTeema(QApplication &app)
 {
     app.installEventFilter(new PalettiSuodatin(&app));
 #if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+#ifdef Q_OS_MACOS
+    QStyleHints *hints = QGuiApplication::styleHints();
+    QObject::connect(hints, &QStyleHints::colorSchemeChanged,
+                     &app, [](Qt::ColorScheme) { paivitaMacPaletti(); });
+    QObject::connect(hints->accessibility(), &QAccessibilityHints::contrastPreferenceChanged,
+                     &app, [](Qt::ContrastPreference) { paivitaMacPaletti(); });
+#endif
     asetaTeema(app, teemaAsetus());
 #endif
 }
