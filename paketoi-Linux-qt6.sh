@@ -7,12 +7,18 @@ DISTDIR=../dist
 VERSION=5.12-devel
 LIBSSLPATH=/usr/lib/x86_64-linux-gnu/libssl.so.3
 LIBCRYPTOPATH=/usr/lib/x86_64-linux-gnu/libcrypto.so.3
-NSSDIR=/usr/lib/x86_64-linux-gnu
+LIBDIR=/usr/lib/x86_64-linux-gnu
+
+# Ubuntu 22.04 asentaa osan NSS-moduuleista alihakemistoon nss/
+nsspolku() {
+    if [ -e $LIBDIR/nss/$1 ]; then echo $LIBDIR/nss/$1; else echo $LIBDIR/$1; fi
+}
 
 export QMAKE=$QMAKE
 
 
 rm -R $BUILDIR
+set -e
 mkdir -p $BUILDIR 
 cd $BUILDIR
 
@@ -29,14 +35,14 @@ chmod +x linuxdeploy*.AppImage
 ./linuxdeploy-x86_64.AppImage --appdir AppDir -e kitsas -i ../kitsas.png -d ../kitsas.desktop \
     -l $LIBSSLPATH \
     -l $LIBCRYPTOPATH \
-    -l $NSSDIR/libsoftokn3.so \
-    -l $NSSDIR/libfreeblpriv3.so \
-    -l $NSSDIR/libfreebl3.so \
-    -l $NSSDIR/libnssdbm3.so \
-    -l $NSSDIR/libnssckbi.so
+    -l $(nsspolku libsoftokn3.so) \
+    -l $(nsspolku libfreeblpriv3.so) \
+    -l $(nsspolku libfreebl3.so) \
+    -l $(nsspolku libnssdbm3.so) \
+    -l $(nsspolku libnssckbi.so)
 
 # NSS lataa nämä moduulit dlopenilla, joten linuxdeploy ei löydä niitä itse
-cp $NSSDIR/libsoftokn3.chk $NSSDIR/libfreeblpriv3.chk $NSSDIR/libfreebl3.chk $NSSDIR/libnssdbm3.chk AppDir/usr/lib/
+cp $(nsspolku libsoftokn3.chk) $(nsspolku libfreeblpriv3.chk) $(nsspolku libfreebl3.chk) $(nsspolku libnssdbm3.chk) AppDir/usr/lib/
 
 ./linuxdeploy-plugin-qt-x86_64.AppImage --appdir AppDir \
     --exclude-library libqsqlmimer.so \
