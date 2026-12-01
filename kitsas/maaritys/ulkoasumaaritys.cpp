@@ -169,6 +169,7 @@ QPalette fusionLightPalette()
     return palette;
 }
 
+#if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
 int valittuTeema = JarjestelmanTeema;
 
 bool korkeaKontrastiKaytossa()
@@ -176,6 +177,7 @@ bool korkeaKontrastiKaytossa()
     return QGuiApplication::styleHints()->accessibility()->contrastPreference()
             == Qt::ContrastPreference::HighContrast;
 }
+#endif
 
 void asetaVarimaailma(int teema)
 {
@@ -244,7 +246,7 @@ void palautaKiinteaPaletti()
     }
 }
 #elif defined(Q_OS_WIN)
-bool varapalettiKaytossa = false;
+bool kiinteaPalettiKaytossa = false;
 bool vuorotteluaKorjataan = false;
 
 QColor sekoitaVari(const QColor &pohja, const QColor &lisa, float osuus)
@@ -280,8 +282,8 @@ void korjaaVuorottelevaRivi()
 void sovellaWindowsTeema()
 {
     if (korkeaKontrastiKaytossa()) {
-        if (varapalettiKaytossa) {
-            varapalettiKaytossa = false;
+        if (kiinteaPalettiKaytossa) {
+            kiinteaPalettiKaytossa = false;
             QApplication::setPalette(QPalette());
         }
         korjaaVuorottelevaRivi();
@@ -291,29 +293,8 @@ void sovellaWindowsTeema()
     const bool tumma = valittuTeema == TummaTeema
             || (valittuTeema == JarjestelmanTeema
                 && QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
-    varapalettiKaytossa = true;
+    kiinteaPalettiKaytossa = true;
     QApplication::setPalette(tumma ? fusionDarkPalette() : fusionLightPalette());
-}
-#else
-bool varapalettiKaytossa = false;
-
-// Kiinteä paletti otetaan käyttöön vain, jos alusta ei pystynyt
-// pakottamaan valittua teemaa. Korkean kontrastin tilassa järjestelmän
-// värit säilytetään aina.
-void tarkistaVarapaletti()
-{
-    if (valittuTeema == JarjestelmanTeema || varapalettiKaytossa)
-        return;
-    if (korkeaKontrastiKaytossa())
-        return;
-
-    const bool tumma = QGuiApplication::palette().window().color().lightness() < 128;
-    if (tumma == (valittuTeema == TummaTeema))
-        return;
-
-    varapalettiKaytossa = true;
-    QApplication::setPalette(valittuTeema == TummaTeema ? fusionDarkPalette()
-                                                        : fusionLightPalette());
 }
 #endif
 #endif
@@ -355,8 +336,6 @@ protected:
             palautaKiinteaPaletti();
 #elif defined(Q_OS_WIN)
             korjaaVuorottelevaRivi();
-#else
-            tarkistaVarapaletti();
 #endif
 #endif
             ajastaTyylipaivitys();
@@ -559,12 +538,6 @@ void UlkoasuMaaritys::asetaTeema(QApplication &app, int teemaAsetus)
     asetaVarimaailma(valittuTeema);
     sovellaWindowsTeema();
 #else
-    valittuTeema = JarjestelmanTeema;
-    if (varapalettiKaytossa) {
-        varapalettiKaytossa = false;
-        app.setPalette(QPalette());
-    }
-
     if (kiinteatPaletit()) {
         const bool tumma = teemaAsetus == TummaTeema;
         asetaVarimaailma(tumma ? TummaTeema : VaaleaTeema);
@@ -573,12 +546,6 @@ void UlkoasuMaaritys::asetaTeema(QApplication &app, int teemaAsetus)
     }
 
     asetaVarimaailma(teemaAsetus);
-    if (teemaAsetus != VaaleaTeema && teemaAsetus != TummaTeema)
-        return;
-
-    valittuTeema = teemaAsetus;
-    // Osa alustoista (esim. GNOME) vaihtaa teeman vasta tapahtumasilmukassa.
-    QTimer::singleShot(0, &app, tarkistaVarapaletti);
 #endif
 }
 #endif
