@@ -81,6 +81,7 @@ AloitusSivu::AloitusSivu(QWidget *parent) :
 
     ui = new Ui::Aloitus;
     ui->setupUi(this);
+    ui->kitupiikkituontiNappi->hide();
 
     initLoginService();    
 
