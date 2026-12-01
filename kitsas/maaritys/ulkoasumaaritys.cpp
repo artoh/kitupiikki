@@ -45,24 +45,11 @@ enum TeemaAsetus {
     TummaTeema = 2
 };
 
-#ifdef Q_OS_LINUX
-// Sama päättely kuin Qt:n KDE-teeman valinnassa. Muilla työpöydillä
-// järjestelmän väriteemaa ei saada käyttöön luotettavasti.
-bool kdeTyopoyta()
-{
-    const QByteArray tyopoyta = qgetenv("XDG_CURRENT_DESKTOP").toUpper();
-    const bool kde = tyopoyta.isEmpty()
-            ? !qEnvironmentVariableIsEmpty("KDE_FULL_SESSION")
-            : tyopoyta == "KDE";
-    return kde && qEnvironmentVariableIntValue("KDE_SESSION_VERSION") >= 4;
-}
-#endif
-
+// Linuxissa järjestelmän väriteemaa ei saada käyttöön luotettavasti.
 bool kiinteatPaletit()
 {
 #ifdef Q_OS_LINUX
-    static const bool kiinteat = !kdeTyopoyta();
-    return kiinteat;
+    return true;
 #else
     return false;
 #endif
