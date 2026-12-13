@@ -1,0 +1,134 @@
+
+name: Update Homebrew Cask
+
+on:
+  release:
+    types: [published]
+
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "macOS release tag"
+        required: true
+        default: "v5.12-macos.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-homebrew
+  cancel-in-progress: false
+
+jobs:
+  update-cask:
+    if: github.repository == 'atfos-oy/kitupiikki'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Parse release version
+        id: release
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if [[ "$PRERELEASE" == "true" ]]; then
+            echo "Skipping prerelease"
+            exit 0
+          fi
+
+          if [[ "$TAG" =~ ^v([0-9]+(\.[0-9]+)+)-macos\.([0-9]+)$ ]]; then
+            VERSION="${BASH_REMATCH[1]},${BASH_REMATCH[3]}"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+            echo "valid=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipping non-macOS release: $TAG"
+          fi
+
+      - name: Download DMG and calculate checksum
+        if: steps.release.outputs.valid == 'true'
+        id: checksum
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          curl --fail --location --retry 3 \
+            "https://github.com/atfos-oy/kitupiikki/releases/download/${TAG}/Kitsas.dmg" \
+            --output Kitsas.dmg
+
+          SHA256=$(sha256sum Kitsas.dmg | cut -d ' ' -f 1)
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Homebrew tap
+        if: steps.release.outputs.valid == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: atfos-oy/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          ref: main
+
+      - name: Update Cask
+        if: steps.release.outputs.valid == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          SHA256: ${{ steps.checksum.outputs.sha256 }}
+        run: |
+          python3 <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("Casks/kitsas.rb")
+          content = path.read_text()
+
+          current = re.search(
+              r'^\s*version "([^"]+)"',
+              content,
+              re.MULTILINE
+          ).group(1)
+
+          version = os.environ["VERSION"]
+          sha256 = os.environ["SHA256"]
+
+          def version_key(value):
+              base, revision = value.split(",")
+              return tuple(map(int, base.split("."))), int(revision)
+
+          if version_key(version) < version_key(current):
+              raise SystemExit("Refusing to downgrade the cask")
+
+          content, version_count = re.subn(
+              r'^(\s*version )"[^"]+"',
+              lambda m: m[1] + '"' + version + '"',
+              content,
+              flags=re.MULTILINE
+          )
+
+          content, checksum_count = re.subn(
+              r'^(\s*sha256 )"[^"]+"',
+              lambda m: m[1] + '"' + sha256 + '"',
+              content,
+              flags=re.MULTILINE
+          )
+
+          if version_count != 1 or checksum_count != 1:
+              raise SystemExit("Unexpected Cask structure")
+
+          path.write_text(content)
+          PY
+
+      - name: Commit and push
+        if: steps.release.outputs.valid == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add Casks/kitsas.rb
+
+          if git diff --cached --quiet; then
+            echo "Cask is already up to date"
+          else
+            git commit -m "Update Kitsas to ${VERSION}"
+            git push origin main
+          fi
