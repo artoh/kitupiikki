@@ -48,6 +48,52 @@ Kitsas käyttää QMakea. Kääntäminen on helpointa tehdä [QtCreatorin](http:
     qmake kitupiikki.pro && make qmake_all
     make
 
+## Asentaminen macOS:lle
+
+macOS-versiota ylläpitää [Atfos Oy](https://atfos.fi/).
+
+Sovellus on digitaalisesti allekirjoitettu ja Applen
+notarisoima. Se tukee sekä Apple Silicon- että
+Intel-suorittimilla varustettuja Mac-tietokoneita.
+
+### Asentaminen Homebrew'lla
+
+Jos tietokoneellesi on asennettu [Homebrew](https://brew.sh/),
+voit asentaa Kitsaan seuraavilla komennoilla:
+
+```bash
+brew tap atfos-oy/tap
+brew trust --cask atfos-oy/tap/kitsas
+brew install --cask atfos-oy/tap/kitsas
+```
+
+### Päivittäminen Homebrew'lla
+
+```bash
+brew update
+brew upgrade --cask atfos-oy/tap/kitsas
+```
+
+### Asennuksen poistaminen Homebrew'lla
+
+```bash
+brew uninstall --cask atfos-oy/tap/kitsas
+```
+
+### Asentaminen levykuvasta (DMG)
+
+1. Lataa `Kitsas.dmg` [julkaisusivulta](https://github.com/atfos-oy/kitupiikki/releases).
+2. Avaa ladattu levykuva.
+3. Vedä Kitsas Ohjelmat-kansioon (Applications).
+4. Käynnistä Kitsas Ohjelmat-kansiosta.
+
+### Tuki ja virheilmoitukset
+
+macOS-versioon liittyvät virheilmoitukset ja kehitysehdotukset
+voi jättää [GitHubin Issues-sivulle](https://github.com/atfos-oy/kitupiikki/issues).
+
+Tämä muokattu macOS-versio on Atfos Oy:n itsenäisesti
+ylläpitämä jakeluversio, eikä Kitsas Oy vastaa sen tuesta.
 
 ## Ylläpitäjä
 
