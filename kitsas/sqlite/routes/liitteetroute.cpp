@@ -96,6 +96,7 @@ QPair<const QVariant, int> LiitteetRoute::byteArray(SQLiteKysely *kysely, const 
 
 
     palautus.insert("liite", query.lastInsertId());
+    palautus.insert("liiteId", query.lastInsertId());
     if( match.hasMatch() )
         palautus.insert("tosite", match.captured(1).toInt());
 

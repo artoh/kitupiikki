@@ -123,6 +123,10 @@ void AlvLaskelmaTest::bruttoMyynti()
     QCOMPARE( laskelma.koodattu_.value(308).cents(), 2400);
     QCOMPARE( laskelma.maksettava().cents(), 2400);
 
+    laskelma.kirjoitaLaskelma();
+    laskelma.kirjaaVerot();
+    laskelma.kirjaaHuojennus();
+    laskelma.valmisteleTosite();
     laskelma.tallenna();
     kp()->tilit()->haeSaldot();
 
@@ -167,6 +171,10 @@ void AlvLaskelmaTest::bruttoOsto()
     QCOMPARE( laskelma.koodattu_.value(308).cents(), -2400);
     QCOMPARE( laskelma.maksettava().cents(), -2400);
 
+    laskelma.kirjoitaLaskelma();
+    laskelma.kirjaaVerot();
+    laskelma.kirjaaHuojennus();
+    laskelma.valmisteleTosite();
     laskelma.tallenna();
     kp()->tilit()->haeSaldot();
 
@@ -219,6 +227,10 @@ void AlvLaskelmaTest::nettoMyynti() {
     QCOMPARE( laskelma.koodattu_.value(308).cents(), 2400);
     QCOMPARE( laskelma.maksettava().cents(), 2400);
 
+    laskelma.kirjoitaLaskelma();
+    laskelma.kirjaaVerot();
+    laskelma.kirjaaHuojennus();
+    laskelma.valmisteleTosite();
     laskelma.tallenna();
     kp()->tilit()->haeSaldot();
 
@@ -273,6 +285,10 @@ void AlvLaskelmaTest::nettoOsto() {
     QCOMPARE( laskelma.koodattu_.value(308).cents(), -2400);
     QCOMPARE( laskelma.maksettava().cents(), -2400);
 
+    laskelma.kirjoitaLaskelma();
+    laskelma.kirjaaVerot();
+    laskelma.kirjaaHuojennus();
+    laskelma.valmisteleTosite();
     laskelma.tallenna();
     kp()->tilit()->haeSaldot();
 
